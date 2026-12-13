@@ -1,4 +1,5 @@
 import * as Equal from "effect/Equal";
+import { getModelRouterMode } from "../../modelRouterMode";
 import { msg } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
@@ -1682,6 +1683,7 @@ export function useComposerSend(input: ComposerSendInput) {
             }),
           },
           modelSelection: ctxSelectedModelSelection,
+          ...(getModelRouterMode() === null ? {} : { routing: { mode: getModelRouterMode()! } }),
           titleSeed: title,
           runtimeMode,
           interactionMode: DEFAULT_INTERACTION_MODE,

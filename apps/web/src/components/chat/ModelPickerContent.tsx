@@ -1,4 +1,5 @@
 import { T, useGT, useLocale, useMessages, plural, part } from "gt-react";
+import { ModelRouterModeControl } from "./ModelRouterModeControl";
 import { useLegendListRef } from "~/hooks/useLegendListRef";
 import {
   ANTIGRAVITY_DEFAULT_MODEL,
@@ -1052,6 +1053,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
               showSidebar && "border-l border-border/70",
             )}
           >
+            <ModelRouterModeControl />
             <ComboboxSearchInput
               ref={searchInputRef}
               placeholder={gt`Search models...`}
