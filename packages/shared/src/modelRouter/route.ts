@@ -11,7 +11,7 @@ import {
 } from "@t3tools/contracts";
 import { EFFORT_LEVELS, effortLevel, type RoutableModel } from "./registry.ts";
 
-export const MODE_WEIGHTS: Readonly<Record<ModelRouterMode, ModelRouterWeights>> = {
+const MODE_WEIGHTS: Readonly<Record<ModelRouterMode, ModelRouterWeights>> = {
   economy: {
     suitability: 0.15,
     coding: 0.08,
@@ -87,14 +87,10 @@ export type RouteResult =
       readonly rejected: ReadonlyArray<Rejection>;
     };
 
-export const rating = (m: Pick<RoutableModel, "coding" | "reasoning">) =>
-  (m.coding + m.reasoning) / 2;
+const rating = (m: Pick<RoutableModel, "coding" | "reasoning">) => (m.coding + m.reasoning) / 2;
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
-export function resolveWeights(
-  mode: ModelRouterMode,
-  settings: ModelRouterSettings,
-): ModelRouterWeights {
+function resolveWeights(mode: ModelRouterMode, settings: ModelRouterSettings): ModelRouterWeights {
   return { ...MODE_WEIGHTS[mode], ...settings.weights[mode] };
 }
 

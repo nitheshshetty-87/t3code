@@ -55,7 +55,7 @@ export const EFFORT_LEVELS: ReadonlyArray<RoutingEffort> = ["none", "low", "medi
 export const effortLevel = (effort: RoutingEffort) => EFFORT_LEVELS.indexOf(effort);
 
 /** Maps a provider's own effort id onto the shared 0–4 scale. Unknown ids are skipped, not guessed. */
-export function effortLevelFromId(id: string): number | null {
+function effortLevelFromId(id: string): number | null {
   const value = id.toLowerCase();
   if (/^(none|off|minimal|min)$/.test(value)) return 0;
   if (/^(low|light)$/.test(value)) return 1;

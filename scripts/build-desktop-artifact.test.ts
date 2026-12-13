@@ -999,6 +999,42 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     );
   });
 
+  it.effect(
+    "builds the Smart variant with its own app id, product name, installer and update feed",
+    () =>
+      Effect.gen(function* () {
+        const smart = yield* createBuildConfig(
+          "win",
+          "nsis",
+          "1.2.3",
+          false,
+          false,
+          undefined,
+          undefined,
+        );
+        assert.equal(smart.appId, "com.t3tools.t3code.smart");
+        assert.equal(smart.productName, "T3 Code Smart");
+        assert.equal(smart.artifactName, "T3-Code-Smart-${version}-${arch}.${ext}");
+        assert.deepStrictEqual(smart.publish, [
+          {
+            provider: "github",
+            owner: "someone",
+            repo: "t3code",
+            releaseType: "release",
+            channel: "smart",
+          },
+        ]);
+      }).pipe(
+        Effect.provide(
+          ConfigProvider.layer(
+            ConfigProvider.fromEnv({
+              env: { T3CODE_APP_VARIANT: "smart", GITHUB_REPOSITORY: "someone/t3code" },
+            }),
+          ),
+        ),
+      ),
+  );
+
   it.effect("signs Windows builds with signtool on Windows and the jsign hook elsewhere", () =>
     Effect.gen(function* () {
       const signedWinConfig = (hostPlatform: string) =>
