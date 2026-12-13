@@ -7,8 +7,8 @@ import { serverEnvironment } from "../../state/server";
 import { cn } from "../../lib/utils";
 
 /**
- * What Auto routing actually chose for this thread's latest message, with its reason. Absent
- * while the picker is on Manual, so the picker's own label stays the whole story.
+ * The active Auto mode and, once a message was routed, what it chose for this thread with the
+ * reason. Absent while the picker is on Manual, so the picker's own label stays the whole story.
  */
 export function ModelRouterIndicator(props: {
   readonly environmentId: EnvironmentId;
@@ -23,9 +23,27 @@ export function ModelRouterIndicator(props: {
       : serverEnvironment.modelRouterOverview({ environmentId: props.environmentId, input: {} }),
     useMessages(),
   );
-  if (mode === null || props.threadId === null || overview.data === null) return null;
-  const latest = overview.data.history.find((entry) => entry.threadId === props.threadId);
-  if (!latest) return null;
+  if (mode === null) return null;
+  const modeLabel =
+    mode === "economy"
+      ? gt`Auto Economy`
+      : mode === "quality"
+        ? gt`Auto Quality`
+        : gt`Auto Balanced`;
+  const latest =
+    props.threadId === null || overview.data === null
+      ? undefined
+      : overview.data.history.find((entry) => entry.threadId === props.threadId);
+  if (!latest) {
+    return (
+      <span
+        className={cn("max-w-64 truncate text-xs text-muted-foreground", props.className)}
+        data-testid="model-router-indicator"
+      >
+        {modeLabel}
+      </span>
+    );
+  }
   const { decision } = latest;
   const switched = latest.fallbackFrom !== undefined || latest.escalatedFrom !== undefined;
   return (
@@ -38,7 +56,7 @@ export function ModelRouterIndicator(props: {
       aria-label={decision.reason}
       data-testid="model-router-indicator"
     >
-      {gt`Auto`} → {decision.model}
+      {modeLabel} → {decision.model}
       {decision.effort ? ` · ${decision.effort}` : ""}
       {latest.fallbackFrom ? ` · ${gt`fallback`}` : ""}
       {latest.escalatedFrom ? ` · ${gt`escalated`}` : ""}

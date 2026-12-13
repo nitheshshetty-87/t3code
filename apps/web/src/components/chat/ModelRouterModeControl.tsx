@@ -26,7 +26,7 @@ export function ModelRouterModeControl({ className }: { readonly className?: str
     <div
       role="radiogroup"
       aria-label={gt`Automatic model routing`}
-      className={cn("flex flex-wrap items-center gap-1 border-b px-2 py-1.5", className)}
+      className={cn("flex flex-wrap items-center gap-0.5 border-b px-1.5 py-1.5", className)}
     >
       <ShieldCheckIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
       {options.map((option) => (
@@ -37,7 +37,7 @@ export function ModelRouterModeControl({ className }: { readonly className?: str
           aria-checked={mode === option.value}
           aria-label={`${option.label}: ${option.hint}`}
           className={cn(
-            "rounded-md px-2 py-0.5 text-xs transition-colors",
+            "whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs transition-colors",
             mode === option.value
               ? "bg-primary text-primary-foreground"
               : "text-muted-foreground hover:bg-accent hover:text-foreground",
