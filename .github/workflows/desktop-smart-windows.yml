@@ -4,7 +4,6 @@ on:
   workflow_dispatch:
   push:
     branches: [claude/kind-maxwell-67lwhc]
-    paths: [".github/workflows/desktop-smart-windows.yml"]
 
 permissions:
   contents: read
