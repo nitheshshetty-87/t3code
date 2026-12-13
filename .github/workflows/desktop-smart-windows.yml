@@ -16,6 +16,8 @@ jobs:
     env:
       T3CODE_APP_VARIANT: smart
       T3CODE_DESKTOP_KEEP_STAGE: "true"
+      # The precompiled server cache adds 75 loose files, past the 80-file payload limit.
+      T3CODE_DESKTOP_UNTRUSTED_BUNDLE: "true"
       T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
