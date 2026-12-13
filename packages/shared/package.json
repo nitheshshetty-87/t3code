@@ -84,6 +84,34 @@
       "types": "./src/mobileSourceMaps.ts",
       "import": "./src/mobileSourceMaps.ts"
     },
+    "./modelRouter/classify": {
+      "types": "./src/modelRouter/classify.ts",
+      "import": "./src/modelRouter/classify.ts"
+    },
+    "./modelRouter/registry": {
+      "types": "./src/modelRouter/registry.ts",
+      "import": "./src/modelRouter/registry.ts"
+    },
+    "./modelRouter/route": {
+      "types": "./src/modelRouter/route.ts",
+      "import": "./src/modelRouter/route.ts"
+    },
+    "./modelRouter/fallback": {
+      "types": "./src/modelRouter/fallback.ts",
+      "import": "./src/modelRouter/fallback.ts"
+    },
+    "./modelRouter/escalation": {
+      "types": "./src/modelRouter/escalation.ts",
+      "import": "./src/modelRouter/escalation.ts"
+    },
+    "./modelRouter/handoff": {
+      "types": "./src/modelRouter/handoff.ts",
+      "import": "./src/modelRouter/handoff.ts"
+    },
+    "./modelRouter/stats": {
+      "types": "./src/modelRouter/stats.ts",
+      "import": "./src/modelRouter/stats.ts"
+    },
     "./model": {
       "types": "./src/model.ts",
       "import": "./src/model.ts"
