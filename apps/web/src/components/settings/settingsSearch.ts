@@ -28,6 +28,7 @@ export type SettingsPath =
   | "/settings/keybindings"
   | "/settings/snap-shot"
   | "/settings/providers"
+  | "/settings/model-router"
   | "/settings/tools"
   | "/settings/threads"
   | "/settings/browser"
@@ -110,6 +111,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/keybindings": msg("Keybindings"),
   "/settings/snap-shot": msg("SnapShots"),
   "/settings/providers": msg("Providers"),
+  "/settings/model-router": msg("Model router"),
   "/settings/threads": msg("Threads"),
   "/settings/browser": msg("Browser"),
   "/settings/devices": msg("Devices"),
@@ -159,6 +161,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
     heading: msg("Agents"),
     paths: [
       "/settings/providers",
+      "/settings/model-router",
       "/settings/tools",
       "/settings/threads",
       "/settings/browser",
@@ -1265,6 +1268,16 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/scheduled-tasks",
   },
   {
+    id: "model-router",
+    title: msg("Model router"),
+    to: "/settings/model-router",
+    scope: "environment",
+    searchTerms: [
+      msg("auto economy balanced quality model routing reasoning effort fallback escalation"),
+      msg("router profile weights paid api subscription local models history"),
+    ],
+  },
+  {
     id: "mcp-servers",
     title: msg("MCP servers"),
     to: "/settings/tools",
@@ -1721,6 +1734,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/secrets": null,
   "/settings/scheduled-tasks": null,
   "/settings/tools": null,
+  "/settings/model-router": null,
   "/settings/maintenance": null,
   "/settings/labs": null,
   "/settings/about": null,

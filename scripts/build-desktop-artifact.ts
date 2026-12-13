@@ -2760,8 +2760,18 @@ export function resolveDesktopRuntimeDependencies(
   );
 }
 
+export const SMART_VARIANT_BUILD = {
+  appId: "com.t3tools.t3code.smart",
+  productName: "T3 Code Smart",
+  artifactName: "T3-Code-Smart-${version}-${arch}.${ext}",
+  updateChannel: "smart",
+  linuxExecutableName: "t3code-smart",
+  linuxSchemes: ["t3code-smart", "t3code-smart-dev"],
+} as const;
+
 export const resolveGitHubPublishConfig = Effect.fn("resolveGitHubPublishConfig")(function* (
   updateChannel: "latest" | "nightly",
+  smartVariant = false,
 ) {
   const env = yield* Config.all({
     updateRepository: Config.String("T3CODE_DESKTOP_UPDATE_REPOSITORY").pipe(Config.option),
@@ -2782,7 +2792,11 @@ export const resolveGitHubPublishConfig = Effect.fn("resolveGitHubPublishConfig"
     owner,
     repo,
     releaseType: updateChannel === "nightly" ? "prerelease" : "release",
-    ...(updateChannel === "nightly" ? { channel: "nightly" as const } : {}),
+    ...(smartVariant
+      ? { channel: SMART_VARIANT_BUILD.updateChannel }
+      : updateChannel === "nightly"
+        ? { channel: "nightly" as const }
+        : {}),
   };
 });
 
@@ -2829,7 +2843,13 @@ export function resolvePackageManagerUserAgent(packageManager: string): string {
   return `${trimmed.slice(0, versionSeparator)}/${trimmed.slice(versionSeparator + 1)}`;
 }
 
-export function resolveDesktopProductName(version: string): string {
+export const isSmartVariantBuild = Config.String("T3CODE_APP_VARIANT").pipe(
+  Config.map((value) => value.trim().toLowerCase() === "smart"),
+  Config.withDefault(false),
+);
+
+export function resolveDesktopProductName(version: string, smartVariant = false): string {
+  if (smartVariant) return SMART_VARIANT_BUILD.productName;
   return resolveDesktopUpdateChannel(version) === "nightly"
     ? "T3 Code (Nightly)"
     : (desktopPackageJson.productName ?? "T3 Code");
@@ -2851,11 +2871,14 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   wslRuntimeBundled = false,
   arch?: typeof BuildArch.Type,
 ) {
+  const smartVariant = yield* isSmartVariantBuild;
   const buildConfig: Record<string, unknown> = {
     afterPack: (yield* Path.Path).join(yield* RepoRoot, "scripts/prepare-server-compile-cache.cjs"),
-    appId: DESKTOP_APP_ID,
-    productName: resolveDesktopProductName(version),
-    artifactName: "T3-Code-${version}-${arch}.${ext}",
+    appId: smartVariant ? SMART_VARIANT_BUILD.appId : DESKTOP_APP_ID,
+    productName: resolveDesktopProductName(version, smartVariant),
+    artifactName: smartVariant
+      ? SMART_VARIANT_BUILD.artifactName
+      : "T3-Code-${version}-${arch}.${ext}",
     electronLanguages: [...DESKTOP_ELECTRON_LANGUAGES],
     // runAsNode stays on: the app starts its server, helpers and the `t3` shim by running this
     // binary as Node, and that mode still accepts inspector flags.
@@ -2900,7 +2923,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   // Missing publish config infers a GitHub feed from tokens; staging has no repository, so manifest generation would crash.
   buildConfig.publish = null;
   if (!isDesktopPreviewVersion(version)) {
-    const publishConfig = yield* resolveGitHubPublishConfig(updateChannel);
+    const publishConfig = yield* resolveGitHubPublishConfig(updateChannel, smartVariant);
     if (publishConfig) {
       buildConfig.publish = [publishConfig];
     } else if (mockUpdates) {
@@ -2954,8 +2977,8 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       },
       protocols: [
         {
-          name: "T3 Code",
-          schemes: ["t3code", "t3code-dev"],
+          name: smartVariant ? SMART_VARIANT_BUILD.productName : "T3 Code",
+          schemes: smartVariant ? [...SMART_VARIANT_BUILD.linuxSchemes] : ["t3code", "t3code-dev"],
         },
         {
           name: "Web site URL",
@@ -2976,7 +2999,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   if (platform === "mac" && target === "dmg") {
     buildConfig.dmg = {
       // Finder caches DMG backgrounds by volume name; give each installer its own.
-      title: `${resolveDesktopProductName(version)} ${version} Installer`,
+      title: `${resolveDesktopProductName(version, smartVariant)} ${version} Installer`,
       background: `dmg/dmg-background-${updateChannel}.png`,
       window: {
         width: 640,
@@ -3000,15 +3023,15 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     buildConfig.afterPack = path.join(repoRoot, "scripts/linux-after-pack.ts");
     buildConfig.linux = {
       target: target === "AppImage" ? [target, "deb"] : [target],
-      executableName: "t3code",
+      executableName: smartVariant ? SMART_VARIANT_BUILD.linuxExecutableName : "t3code",
       icon: "icons",
       category: "Development",
       synopsis: "Desktop GUI for coding agents",
       maintainer: "T3 Tools <hello@t3.codes>",
       protocols: [
         {
-          name: "T3 Code",
-          schemes: ["t3code", "t3code-dev"],
+          name: smartVariant ? SMART_VARIANT_BUILD.productName : "T3 Code",
+          schemes: smartVariant ? [...SMART_VARIANT_BUILD.linuxSchemes] : ["t3code", "t3code-dev"],
         },
       ],
       desktop: {
@@ -4119,7 +4142,8 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
       ? path.join(stageAppDir, WINDOWS_SERVER_RESOURCE_SOURCE_DIR, WINDOWS_SERVER_ASAR_RESOURCE)
       : undefined;
   const stagePackageJson: StagePackageJson = {
-    name: "t3code",
+    // Names the Windows install folder and updater cache; sharing it would let both apps overwrite each other.
+    name: (yield* isSmartVariantBuild) ? "t3code-smart" : "t3code",
     version: appVersion,
     buildVersion: appVersion,
     t3codeCommitHash: commitHash,
@@ -4311,7 +4335,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   if (options.platform === "win") {
     yield* validateWindowsPackagedPayload({
       stageDistDir,
-      appExecutableName: `${resolveDesktopProductName(appVersion)}.exe`,
+      appExecutableName: `${resolveDesktopProductName(appVersion, yield* isSmartVariantBuild)}.exe`,
       targetArch: options.arch,
       appVersion,
       expectWslRuntime: bundlesWslRuntime({

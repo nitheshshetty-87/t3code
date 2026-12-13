@@ -1,0 +1,103 @@
+name: Desktop Smart (Windows installer)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/kind-maxwell-67lwhc]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-smart-windows
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      T3CODE_APP_VARIANT: smart
+      T3CODE_DESKTOP_KEEP_STAGE: "true"
+      # The precompiled server cache adds 75 loose files, past the 80-file payload limit.
+      T3CODE_DESKTOP_UNTRUSTED_BUNDLE: "true"
+      T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.14.0
+          cache: pnpm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Add Rust MSVC target
+        shell: pwsh
+        run: rustup target add x86_64-pc-windows-msvc
+
+      - name: Ensure Spectre-mitigated MSVC libraries
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $install = & $vswhere -latest -products * -property installationPath
+          $setup = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\setup.exe'
+          Start-Process -Wait -FilePath $setup -ArgumentList @(
+            'modify', '--installPath', "`"$install`"",
+            '--add', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64',
+            '--add', 'Microsoft.VisualStudio.Component.VC.Runtimes.x86.x64.Spectre',
+            '--quiet', '--norestart', '--noUpdateInstaller'
+          )
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Pick a version that always increases
+        shell: pwsh
+        run: |
+          # Above any 0.1.x install, and rising with every run, so the updater always sees a newer build.
+          "SMART_VERSION=0.2.${{ github.run_number }}" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      - run: pnpm run dist:desktop:win
+        env:
+          T3CODE_DESKTOP_VERSION: ${{ env.SMART_VERSION }}
+
+      - name: Show packaged file breakdown
+        if: failure()
+        shell: pwsh
+        run: |
+          $dirs = Get-ChildItem $env:RUNNER_TEMP, $env:TEMP -Directory -Recurse -Depth 6 -Filter '*-unpacked' -ErrorAction SilentlyContinue
+          foreach ($dir in $dirs) {
+            $root = $dir.FullName
+            Write-Host "== $root"
+            Get-ChildItem $root -Recurse -File |
+              Group-Object { $_.DirectoryName.Substring($root.Length) } |
+              Sort-Object Count -Descending |
+              Select-Object -First 25 |
+              ForEach-Object { Write-Host "$($_.Count) $($_.Name)" }
+          }
+
+      - name: Publish the update feed
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = Get-ChildItem release -Recurse -File | Where-Object { $_.Extension -in '.exe', '.blockmap', '.yml' }
+          gh release create "smart-v$env:SMART_VERSION" $files.FullName `
+            --repo $env:GITHUB_REPOSITORY `
+            --title "T3 Code Smart $env:SMART_VERSION" `
+            --notes "Automatic build of ${{ github.sha }}." `
+            --latest
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t3-code-smart-windows-installer
+          path: |
+            release/**/*.exe
+            release/**/*.yml
+            release/**/*.blockmap
+          if-no-files-found: error

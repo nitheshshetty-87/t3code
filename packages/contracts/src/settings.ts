@@ -1,4 +1,5 @@
 import { ReadAloudPreference } from "./readAloud.ts";
+import { ModelRouterSettings, ModelRouterSettingsField } from "./modelRouter.ts";
 import { EasDeviceHostConfigs, SimlockDeviceHostConfigs, SshDeviceHostConfigs } from "./device.ts";
 import {
   AuthOrchestrationOperateScope,
@@ -1731,6 +1732,8 @@ export const ServerSettings = Schema.Struct({
   mcpServers: McpServers.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   /** Skill names hidden from every agent on this environment. */
   disabledSkills: DisabledSkills.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  /** Native model router: automatic model and reasoning-effort selection. */
+  modelRouter: ModelRouterSettingsField,
 });
 export type ServerSettings = typeof ServerSettings.Type;
 
@@ -2398,6 +2401,8 @@ export const ServerSettingsPatch = Schema.Struct({
     Schema.Struct({ projectId: ProjectId, name: McpServerName }),
   ),
   disabledSkills: Schema.optionalKey(DisabledSkills),
+  /** Replaces the router settings wholesale; clients edit a full copy. */
+  modelRouter: Schema.optionalKey(ModelRouterSettings),
 });
 export type ServerSettingsPatch = typeof ServerSettingsPatch.Type;
 

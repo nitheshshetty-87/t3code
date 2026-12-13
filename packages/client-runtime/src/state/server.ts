@@ -2126,6 +2126,16 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.serverGetProviderRuntimeModeLimits,
       staleTimeMs: 5_000,
     }),
+    /** Router model registry, routing history and statistics. Local to the environment. */
+    modelRouterOverview: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:model-router-overview",
+      tag: WS_METHODS.modelRouterOverview,
+      staleTimeMs: 5_000,
+    }),
+    clearModelRouterHistory: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:model-router-clear-history",
+      tag: WS_METHODS.modelRouterClearHistory,
+    }),
     traceDiagnostics: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:trace-diagnostics",
       tag: WS_METHODS.serverGetTraceDiagnostics,

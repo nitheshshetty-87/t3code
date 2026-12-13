@@ -319,6 +319,7 @@ import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReact
 import * as SourceControlDiscovery from "./sourceControl/SourceControlDiscovery.ts";
 import * as OtlpEndpointCheck from "./observability/OtlpEndpointCheck.ts";
 import * as TextGenerators from "./textGeneration/TextGenerators.ts";
+import * as ModelRouterService from "./modelRouter/ModelRouterService.ts";
 import * as SourceControlRepositoryService from "./sourceControl/SourceControlRepositoryService.ts";
 import * as SourceControlSignIn from "./sourceControl/SourceControlSignIn.ts";
 import * as SourceControlBuiltInDrivers from "./sourceControl/builtInDrivers.ts";
@@ -2199,6 +2200,7 @@ export const layerWsRpc = (
       const secretCheck = yield* SecretCheck.SecretCheck;
       const otlpEndpointCheck = yield* OtlpEndpointCheck.OtlpEndpointCheck;
       const textGenerators = yield* TextGenerators.TextGenerators;
+      const modelRouter = yield* ModelRouterService.ModelRouter;
       const sourceControlRepositories =
         yield* SourceControlRepositoryService.SourceControlRepositoryService;
       const sourceControlSignIn = yield* SourceControlSignIn.SourceControlSignIn;
@@ -2735,17 +2737,29 @@ export const layerWsRpc = (
                 .enqueueCommand(
                   (command.type === "prepared-run.retry"
                     ? threadLaunch.retryPreparation(command)
-                    : ThreadMessageIntake.dispatchCommand(
-                        ThreadManagementService.withCreationProvenance(command, {
-                          createdBy: "user",
-                          creationSource:
-                            ("creationSource" in command ? command.creationSource : undefined) ??
-                            "web",
-                        }),
-                        {
-                          managesProviders:
-                            currentSession.scopes.includes(AuthProvidersManageScope),
-                        },
+                    : modelRouter.resolveCommand(command).pipe(
+                        Effect.mapError(
+                          (cause) =>
+                            new OrchestrationV2DispatchCommandError({
+                              commandId: command.commandId,
+                              commandType: command.type,
+                              message: cause.message,
+                            }),
+                        ),
+                        Effect.flatMap((routed) =>
+                          ThreadMessageIntake.dispatchCommand(
+                            ThreadManagementService.withCreationProvenance(routed, {
+                              createdBy: "user",
+                              creationSource:
+                                ("creationSource" in routed ? routed.creationSource : undefined) ??
+                                "web",
+                            }),
+                            {
+                              managesProviders:
+                                currentSession.scopes.includes(AuthProvidersManageScope),
+                            },
+                          ),
+                        ),
                       )
                   ).pipe(Effect.provide(intakeContext)),
                 )
@@ -3031,6 +3045,33 @@ export const layerWsRpc = (
                       projectId: input.projectId,
                       workspaceStrategy,
                     });
+                    const launchSelection =
+                      input.routing !== undefined && input.initialMessage !== undefined
+                        ? yield* modelRouter
+                            .resolveLaunch({
+                              commandId: input.commandId,
+                              ...(input.initialMessage.messageId === undefined
+                                ? {}
+                                : { messageId: input.initialMessage.messageId }),
+                              projectId: input.projectId,
+                              text: input.initialMessage.text,
+                              imageCount: input.initialMessage.attachments.filter(
+                                (a) => a.type === "image",
+                              ).length,
+                              modelSelection: input.modelSelection,
+                              routing: input.routing,
+                            })
+                            .pipe(
+                              Effect.mapError(
+                                (cause) =>
+                                  new OrchestrationV2ThreadLaunchError({
+                                    commandId: input.commandId,
+                                    projectId: input.projectId,
+                                    message: cause.message,
+                                  }),
+                              ),
+                            )
+                        : input.modelSelection;
                     return yield* ThreadMessageIntake.launchThread({
                       ...(projectCheckStartedAt && { projectCheckStartedAt }),
                       commandId: input.commandId,
@@ -3043,7 +3084,7 @@ export const layerWsRpc = (
                       ...(input.generateTitle === undefined
                         ? {}
                         : { generateTitle: input.generateTitle }),
-                      modelSelection: input.modelSelection,
+                      modelSelection: launchSelection,
                       runtimeMode: input.runtimeMode,
                       interactionMode: input.interactionMode,
                       workspaceStrategy,
@@ -3771,6 +3812,9 @@ export const layerWsRpc = (
         [WS_METHODS.serverRetryResourceTelemetry]: (_input) => resourceTelemetry.retry,
         [WS_METHODS.serverCheckOtlpEndpoint]: (input) => otlpEndpointCheck.check(input),
         [WS_METHODS.serverListTextGeneratorModels]: (input) => textGenerators.listModels(input),
+        [WS_METHODS.modelRouterOverview]: (_input) => modelRouter.overview,
+        [WS_METHODS.modelRouterClearHistory]: (_input) =>
+          modelRouter.clearHistory.pipe(Effect.as({})),
         [WS_METHODS.serverPrepareTriage]: (input) => triage.prepare(input),
         [WS_METHODS.serverSignalProcess]: (input) => processDiagnostics.signal(input),
         [WS_METHODS.serverReportClientActivity]: (input, metadata) =>
@@ -4785,6 +4829,7 @@ export const layer = Layer.unwrap(
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
+    const modelRouterService = yield* ModelRouterService.ModelRouter;
     const sql = yield* SqlClient.SqlClient;
     return HttpRouter.add(
       "GET",
@@ -4904,6 +4949,7 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
               Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
               Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
+              Layer.provide(Layer.succeed(ModelRouterService.ModelRouter, modelRouterService)),
               Layer.provide(
                 SourceControlDiscovery.layer.pipe(
                   Layer.provide(

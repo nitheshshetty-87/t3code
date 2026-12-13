@@ -9,6 +9,7 @@ import {
   type LinuxPasswordStoreSwitch,
   type LinuxPasswordStorePreference,
 } from "../linuxSecretStorage.ts";
+import { activeDesktopIdentity } from "./DesktopVariant.ts";
 import {
   resolveDesktopBaseDir,
   resolveDesktopStateDir,
@@ -58,6 +59,7 @@ function resolveEarlyDesktopSettingsPath(input: {
     homeDirectory: input.homeDirectory,
     joinPath: input.joinPath,
     t3Home,
+    defaultDirName: activeDesktopIdentity.baseDirName,
   });
   const stateDir = resolveDesktopStateDir({
     baseDir,
