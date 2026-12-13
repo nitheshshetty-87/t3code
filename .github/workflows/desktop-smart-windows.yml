@@ -1,0 +1,58 @@
+name: Desktop Smart (Windows installer)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      T3CODE_APP_VARIANT: smart
+      T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.14.0
+          cache: pnpm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Add Rust MSVC target
+        shell: pwsh
+        run: rustup target add x86_64-pc-windows-msvc
+
+      - name: Ensure Spectre-mitigated MSVC libraries
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $install = & $vswhere -latest -products * -property installationPath
+          $setup = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\setup.exe'
+          Start-Process -Wait -FilePath $setup -ArgumentList @(
+            'modify', '--installPath', "`"$install`"",
+            '--add', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64',
+            '--add', 'Microsoft.VisualStudio.Component.VC.Runtimes.x86.x64.Spectre',
+            '--quiet', '--norestart', '--noUpdateInstaller'
+          )
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm run dist:desktop:win
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t3-code-smart-windows-installer
+          path: |
+            release/**/*.exe
+            release/**/*.yml
+            release/**/*.blockmap
+          if-no-files-found: error
