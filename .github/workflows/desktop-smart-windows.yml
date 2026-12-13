@@ -15,6 +15,7 @@ jobs:
     timeout-minutes: 90
     env:
       T3CODE_APP_VARIANT: smart
+      T3CODE_DESKTOP_KEEP_STAGE: "true"
       T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
@@ -50,6 +51,21 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm run dist:desktop:win
+
+      - name: Show packaged file breakdown
+        if: failure()
+        shell: pwsh
+        run: |
+          $dirs = Get-ChildItem $env:RUNNER_TEMP, $env:TEMP -Directory -Recurse -Depth 6 -Filter '*-unpacked' -ErrorAction SilentlyContinue
+          foreach ($dir in $dirs) {
+            $root = $dir.FullName
+            Write-Host "== $root"
+            Get-ChildItem $root -Recurse -File |
+              Group-Object { $_.DirectoryName.Substring($root.Length) } |
+              Sort-Object Count -Descending |
+              Select-Object -First 25 |
+              ForEach-Object { Write-Host "$($_.Count) $($_.Name)" }
+          }
 
       - uses: actions/upload-artifact@v4
         with:

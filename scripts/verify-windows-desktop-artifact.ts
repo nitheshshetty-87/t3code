@@ -11,6 +11,7 @@ import * as Logger from "effect/Logger";
 import { Command, Flag } from "effect/cli";
 
 import {
+  isSmartVariantBuild,
   resolveDesktopProductName,
   verifyWindowsPackagedRuntime,
 } from "./build-desktop-artifact.ts";
@@ -30,7 +31,7 @@ const verifyWindowsDesktopArtifactCli = Command.make("verify-windows-desktop-art
     Effect.gen(function* () {
       yield* verifyWindowsPackagedRuntime({
         packagedAppDir: appDir,
-        appExecutableName: `${resolveDesktopProductName(buildVersion)}.exe`,
+        appExecutableName: `${resolveDesktopProductName(buildVersion, yield* isSmartVariantBuild)}.exe`,
         targetArch: arch,
         verbose,
       });

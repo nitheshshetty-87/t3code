@@ -2843,7 +2843,13 @@ export function resolvePackageManagerUserAgent(packageManager: string): string {
   return `${trimmed.slice(0, versionSeparator)}/${trimmed.slice(versionSeparator + 1)}`;
 }
 
-export function resolveDesktopProductName(version: string): string {
+export const isSmartVariantBuild = Config.String("T3CODE_APP_VARIANT").pipe(
+  Config.map((value) => value.trim().toLowerCase() === "smart"),
+  Config.withDefault(false),
+);
+
+export function resolveDesktopProductName(version: string, smartVariant = false): string {
+  if (smartVariant) return SMART_VARIANT_BUILD.productName;
   return resolveDesktopUpdateChannel(version) === "nightly"
     ? "T3 Code (Nightly)"
     : (desktopPackageJson.productName ?? "T3 Code");
@@ -2865,19 +2871,11 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   wslRuntimeBundled = false,
   arch?: typeof BuildArch.Type,
 ) {
-  const smartVariant = Option.contains(
-    yield* Config.String("T3CODE_APP_VARIANT").pipe(
-      Config.map((value) => value.trim().toLowerCase()),
-      Config.option,
-    ),
-    "smart",
-  );
+  const smartVariant = yield* isSmartVariantBuild;
   const buildConfig: Record<string, unknown> = {
     afterPack: (yield* Path.Path).join(yield* RepoRoot, "scripts/prepare-server-compile-cache.cjs"),
     appId: smartVariant ? SMART_VARIANT_BUILD.appId : DESKTOP_APP_ID,
-    productName: smartVariant
-      ? SMART_VARIANT_BUILD.productName
-      : resolveDesktopProductName(version),
+    productName: resolveDesktopProductName(version, smartVariant),
     artifactName: smartVariant
       ? SMART_VARIANT_BUILD.artifactName
       : "T3-Code-${version}-${arch}.${ext}",
@@ -3001,7 +2999,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   if (platform === "mac" && target === "dmg") {
     buildConfig.dmg = {
       // Finder caches DMG backgrounds by volume name; give each installer its own.
-      title: `${resolveDesktopProductName(version)} ${version} Installer`,
+      title: `${resolveDesktopProductName(version, smartVariant)} ${version} Installer`,
       background: `dmg/dmg-background-${updateChannel}.png`,
       window: {
         width: 640,
@@ -4336,7 +4334,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   if (options.platform === "win") {
     yield* validateWindowsPackagedPayload({
       stageDistDir,
-      appExecutableName: `${resolveDesktopProductName(appVersion)}.exe`,
+      appExecutableName: `${resolveDesktopProductName(appVersion, yield* isSmartVariantBuild)}.exe`,
       targetArch: options.arch,
       appVersion,
       expectWslRuntime: bundlesWslRuntime({
